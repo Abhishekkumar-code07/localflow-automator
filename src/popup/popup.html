@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>LocalFlow Automator</title>
+    <link rel="stylesheet" href="popup.css" />
+    <script type="module" src="popup.js"></script>
+  </head>
+  <body>
+    <header>
+      <h1>LocalFlow</h1>
+      <span id="badge"></span>
+    </header>
+    <nav>
+      <button data-tab="tasks" class="active">Tasks</button>
+      <button data-tab="audit">Privacy Audit Log</button>
+      <button data-tab="settings">Settings</button>
+    </nav>
+
+    <section id="tasks">
+      <div class="modes" role="radiogroup" aria-label="Quiz mode">
+        <label><input type="radio" name="mode" value="manual" checked /> Manual</label>
+        <label><input type="radio" name="mode" value="auto" /> Automatic</label>
+      </div>
+      <p class="hint" id="mode-hint"></p>
+      <label class="check" id="confirm-row" hidden><input type="checkbox" id="confirm" /> I understand answers can be wrong, and a submitted quiz can't be undone</label>
+      <label class="check" id="double-row" hidden><input type="checkbox" id="double" checked /> Check answers a second time (2 requests per question page instead of 1)</label>
+
+      <ul id="messages"></ul>
+      <div class="chips">
+        <button data-task="summarize">Summarize</button>
+        <button data-task="extract">Key data</button>
+        <button data-task="answer" id="solve">Solve questions</button>
+      </div>
+      <textarea id="message" rows="2" placeholder="Give a task or ask a question…"></textarea>
+      <div class="row">
+        <button id="send" class="primary">Send</button>
+        <button id="cancel" hidden>Stop</button>
+      </div>
+      <p id="status" class="hint" role="status"></p>
+      <label class="check"><input type="checkbox" id="forms" /> Include form field values in Summarize and Key data</label>
+      <div class="row">
+        <button id="copy" hidden>Copy last reply</button>
+        <button id="clear-chat">Clear chat</button>
+      </div>
+    </section>
+
+    <section id="audit" hidden>
+      <p class="hint">What was masked before each request. Pattern matching can miss things, including names and street addresses.</p>
+      <ul id="log"></ul>
+      <button id="clear">Clear log</button>
+    </section>
+
+    <section id="settings" hidden>
+      <fieldset>
+        <legend>Provider</legend>
+        <label class="check"><input type="radio" name="provider" value="ollama" /> Ollama: local and private (default)</label>
+        <label class="check"><input type="radio" name="provider" value="nano" /> Gemini Nano: built into Chrome, free, no limits</label>
+        <label class="check"><input type="radio" name="provider" value="gemini" /> Google Gemini: cloud, best for long pages</label>
+        <label class="check"><input type="radio" name="provider" value="groq" /> Groq: cloud, fast</label>
+      </fieldset>
+
+      <div data-provider="ollama">
+        <label for="ollama-model">Model name</label>
+        <input id="ollama-model" spellcheck="false" placeholder="llama3.2 or qwen2.5" />
+        <label class="check"><input type="checkbox" id="ollama-redact" /> Also redact before sending to Ollama</label>
+        <p class="hint">If the connection fails, set <code>OLLAMA_ORIGINS=chrome-extension://*</code> and restart Ollama. Models ending in "cloud" run remotely and are always redacted.</p>
+      </div>
+
+      <div data-provider="nano">
+        <p class="hint" id="nano-status" role="status"></p>
+        <button id="nano-download" hidden>Download model</button>
+        <p class="hint">Runs on this computer, so nothing is sent out. It is a small model: expect more wrong answers than with Gemini or Groq, especially on code.</p>
+      </div>
+
+      <div data-provider="gemini">
+        <label for="gemini-key">Your Gemini API key</label>
+        <input id="gemini-key" type="password" autocomplete="off" />
+        <label for="gemini-model">Model</label>
+        <input id="gemini-model" spellcheck="false" />
+      </div>
+
+      <div data-provider="groq">
+        <label for="groq-key">Your Groq API key</label>
+        <input id="groq-key" type="password" autocomplete="off" />
+        <label for="groq-model">Model</label>
+        <input id="groq-model" spellcheck="false" />
+      </div>
+
+      <button id="load-models">Test connection and list models</button>
+      <select id="models" hidden></select>
+      <p id="settings-status" class="hint" role="status"></p>
+      <p class="hint">Changes save automatically, in this browser only. Keys are stored unencrypted in your Chrome profile.</p>
+    </section>
+  </body>
+</html>
