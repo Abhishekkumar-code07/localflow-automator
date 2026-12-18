@@ -122,3 +122,7 @@ more than 30 seconds, which local models often do.
 | `npm run watch` | Rebuild on TypeScript changes (reload the extension in Chrome afterwards) |
 | `npm test` | Unit tests (Node 22.18 or newer) |
 | `npm run check` | Type check, test and build |
+
+## License
+
+[MIT](LICENSE). See also the [Disclaimer](#disclaimer).
