@@ -73,8 +73,8 @@ when you press the button go along as extra instructions.
 
 It needs a model that can read pictures: Gemini, Groq (snips always use `qwen/qwen3.8-27b`, which Groq lists as a
 preview model), or a vision model in Ollama such as `llama3.2-vision`. Gemini Nano is not supported for snips.
-**A picture cannot be masked**, so anything visible inside your box is sent as it is. Snip has been tried only with a
-stand-in model, not yet with real Gemini, Groq or Ollama.
+**A picture cannot be masked**, so anything visible inside your box is sent as it is. Snip has been tried with real Gemini; with Groq and Ollama only with a
+stand-in model so far.
 
 ## Switching at a limit
 
