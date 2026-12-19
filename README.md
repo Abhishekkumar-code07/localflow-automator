@@ -56,6 +56,26 @@ setx OLLAMA_ORIGINS "chrome-extension://*"
 This allows every installed Chrome extension to call your Ollama. To allow only this one, use
 `chrome-extension://<id>`, with the ID shown on `chrome://extensions`.
 
+## Shortcut
+
+**Alt+C** opens LocalFlow. To use other keys, press **Change shortcut** under Settings (or open
+`chrome://extensions/shortcuts`). Chrome requires Ctrl or Alt in the combination. If another extension already
+uses Alt+C, set yours there.
+
+**Alt+S** starts a snip, and can be changed in the same place.
+
+## Snip and solve
+
+For diagrams, pictures and anything else that isn't ordinary text. Press **✂ Snip and solve** (or **Alt+S**), drag a box
+around the question, and the answer appears in a card on the page and in the chat. Esc or right-click cancels.
+**Snip answers** picks the style: answer and reason, answer only, step by step, or code only. Words typed in the box
+when you press the button go along as extra instructions.
+
+It needs a model that can read pictures: Gemini, Groq (snips always use `qwen/qwen3.8-27b`, which Groq lists as a
+preview model), or a vision model in Ollama such as `llama3.2-vision`. Gemini Nano is not supported for snips.
+**A picture cannot be masked**, so anything visible inside your box is sent as it is. Snip has been tried only with a
+stand-in model, not yet with real Gemini, Groq or Ollama.
+
 ## Switching at a limit
 
 Turn on **switch automatically** under Settings. When Gemini or Groq reaches a limit, the same request goes to
@@ -88,6 +108,9 @@ shows ● while running, ✓ when finished and ! if it stopped. **Hide** shrinks
 Untick **Check answers a second time** to use one request per question page instead of two, for example on a free
 plan. Answers are then not double-checked.
 
+If a site's Next button has an unusual label, choose **Automatic**, press **Point at this site's Next button** and click
+that button once (nothing is pressed). It is used on that site only when no usual Next button is found.
+
 If you start on a question that was already submitted, it presses **Next** and carries on.
 
 There is no countdown. **Stop**, in the
@@ -101,6 +124,7 @@ drawn as images are not supported, and a site's own "Are you sure?" box is left 
 
 ## Privacy
 
+- **Snip and solve sends a screenshot of the box you drag, with nothing masked.** The rest of this list is about text.
 - Requests to Gemini and Groq are masked on your machine first: emails, phone numbers, card numbers,
   API keys, tokens, `password=` style values and private keys.
 - **Pattern matching is not anonymization.** Names, street addresses, ID numbers and unusual secret or

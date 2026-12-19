@@ -39,6 +39,8 @@ export interface AiRequest {
   user: string;
   /** Tried in order when a limit is reached. */
   fallbacks?: AiRequest[];
+  /** A snipped picture, as a JPEG data URL. */
+  image?: string;
   /** On a backup: how the page had to be cut to fit it. */
   note?: string;
 }
@@ -67,8 +69,16 @@ export interface AuditEntry {
   model: string;
   redacted: boolean;
   findings: Finding[];
+  /** A snipped picture was sent. Pictures can't be masked. */
+  image?: boolean;
   /** Set when a limit moved the request to another model. */
   switchedTo?: string;
+}
+
+/** A Next button the user pointed at. */
+export interface NextButton {
+  selector: string;
+  text: string;
 }
 
 export interface QuizRun {
@@ -79,6 +89,10 @@ export interface QuizRun {
   doubleCheck: boolean;
   page: number;
   stage: 'answer' | 'check';
+  /** The last page that was asked again because a question got no answer. */
+  retried?: number;
+  /** How many code viewers were read on this page. */
+  codeFiles?: number;
   questions: Question[];
   answers: Answer[];
   /** Question sets already handled, to notice when Next leads nowhere new. */
@@ -112,6 +126,12 @@ export type Message =
   | { target: 'background'; type: 'CHAT'; tabId: number; question: string }
   | { target: 'background'; type: 'RUN_TASK'; tabId: number; task: TaskId; label: string; customPrompt: string; includeForms: boolean; mode: AnswerMode; doubleCheck: boolean }
   | { target: 'background'; type: 'CANCEL' }
+  | { target: 'background'; type: 'SNIP'; tabId: number; instructions: string }
+  /** From the selection box on the page. */
+  | { target: 'background'; type: 'SNIPPED'; rect: { x: number; y: number; width: number; height: number }; viewportWidth: number }
+  | { target: 'background'; type: 'PICK_NEXT'; tabId: number }
+  /** From the picker on the page. */
+  | { target: 'background'; type: 'NEXT_PICKED'; button: NextButton }
   | { target: 'background'; type: 'DONE'; jobId: string; text?: string; error?: string; switched?: { provider: ProviderId; model: string; note?: string } }
   /** Sent before page content goes to a backup, so the audit log has it even if that fails. */
   | { target: 'background'; type: 'BACKUP'; jobId: string; provider: ProviderId; model: string }

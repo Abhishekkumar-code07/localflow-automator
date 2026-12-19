@@ -1,11 +1,13 @@
+import { pickNextButton } from '../content/next.ts';
 import { PROVIDER_NAMES } from '../shared/defaults.ts';
 import { prepareRequest } from '../shared/prepare.ts';
-import { addAuditEntry, getChat, getJob, getSettings, markSwitched, saveChat, saveJob } from '../shared/storage.ts';
+import { addAuditEntry, getChat, getJob, getSettings, markSwitched, saveChat, saveJob, saveNextButton } from '../shared/storage.ts';
 import type { Job, Message, ProviderId } from '../shared/types.ts';
 import { askFollowUp, finishFollowUp } from './chat.ts';
 import { closeOffscreen, ensureOffscreen, hasOffscreen } from './offscreen-host.ts';
 import { readPage } from './page.ts';
-import { continueQuiz, failQuiz, hidePanel, startQuiz } from './quiz-runner.ts';
+import { continueQuiz, failQuiz, hidePanel, inTab, startQuiz } from './quiz-runner.ts';
+import { finishSnip, startSnip, takeSnip } from './snip.ts';
 
 // Keep API keys out of reach of anything running inside web pages.
 chrome.storage.local.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' });
@@ -101,6 +103,7 @@ async function noteSwitch(jobId: string, { provider, model, note }: NonNullable<
 
 async function finishTask(message: Extract<Message, { type: 'DONE' }>): Promise<void> {
   if (message.switched) await noteSwitch(message.jobId, message.switched);
+  if (message.jobId.startsWith('snip-')) return finishSnip(message.jobId, message.text, message.error);
   if (await finishFollowUp(message.jobId, message.text, message.error)) return;
   const job = await getJob();
   if (job?.id !== message.jobId || job.status !== 'running') return;
@@ -126,6 +129,23 @@ async function cancelTask(): Promise<void> {
   if (job.quiz) await hidePanel(job.quiz.tabId);
 }
 
+async function pickNext(tabId: number): Promise<void> {
+  await inTab(tabId, pickNextButton, []).catch(() => {
+    throw new Error('This page cannot be read. Chrome blocks extensions on its own pages and the Web Store.');
+  });
+}
+
+chrome.commands.onCommand.addListener((command, tab) => {
+  if (command !== 'snip' || tab?.id === undefined) return;
+  // There is no popup to show a problem in, so it goes in the chat.
+  void startSnip(tab.id, '').catch(async (error: Error) => {
+    const chat = await getChat();
+    chat.messages.push({ role: 'error', text: error.message });
+    await saveChat(chat);
+    await chrome.action.setBadgeText({ text: '!' });
+  });
+});
+
 chrome.runtime.onMessage.addListener((message: Message, sender, sendResponse) => {
   if (sender.id !== chrome.runtime.id || message.target !== 'background') return;
   const work =
@@ -133,6 +153,10 @@ chrome.runtime.onMessage.addListener((message: Message, sender, sendResponse) =>
     : message.type === 'CHAT' ? askFollowUp(message)
     : message.type === 'DONE' ? finishTask(message)
     : message.type === 'BACKUP' ? recordBackup(message)
+    : message.type === 'SNIP' ? startSnip(message.tabId, message.instructions)
+    : message.type === 'SNIPPED' ? takeSnip(message, sender.tab)
+    : message.type === 'PICK_NEXT' ? pickNext(message.tabId)
+    : message.type === 'NEXT_PICKED' ? saveNextButton(URL.parse(sender.tab?.url ?? '')?.origin ?? '', message.button)
     : cancelTask();
   work.then(
     () => sendResponse({}),

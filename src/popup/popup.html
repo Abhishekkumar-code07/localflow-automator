@@ -31,7 +31,17 @@
         <button data-task="summarize">Summarize</button>
         <button data-task="extract">Key data</button>
         <button data-task="answer" id="solve">Solve questions</button>
+        <button id="snip">✂ Snip and solve</button>
       </div>
+      <label class="row" id="snip-row">Snip answers
+        <select id="snip-style">
+          <option value="short">Answer and reason</option>
+          <option value="answer">Answer only</option>
+          <option value="explain">Step by step</option>
+          <option value="code">Code only</option>
+        </select>
+      </label>
+      <button id="pick-next" hidden>Point at this site's Next button</button>
       <textarea id="message" rows="2" placeholder="Give a task or ask a question…"></textarea>
       <div class="row">
         <button id="send" class="primary">Send</button>
@@ -89,6 +99,10 @@
 
       <label class="check"><input type="checkbox" id="auto-switch" /> When Gemini or Groq hits a limit, switch automatically</label>
       <p class="hint">Uses your other Groq model and any other key you added, so page content (still masked) may go to either company.</p>
+
+      <p class="hint" id="shortcut" role="status"></p>
+      <p class="hint" id="snip-shortcut"></p>
+      <button id="change-shortcut">Change shortcut</button>
 
       <button id="load-models">Test connection and list models</button>
       <select id="models" hidden></select>

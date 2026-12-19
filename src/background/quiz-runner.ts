@@ -14,7 +14,7 @@ import {
 } from '../content/quiz.ts';
 import { prepareRequest } from '../shared/prepare.ts';
 import { checkPrompt, mergeAnswers, parseAnswers } from '../shared/quiz.ts';
-import { addAuditEntry, getJob, getSettings, saveJob } from '../shared/storage.ts';
+import { addAuditEntry, getJob, getNextButtons, getSettings, saveJob } from '../shared/storage.ts';
 import type { Job, Message, ProviderId, Question } from '../shared/types.ts';
 import { closeOffscreen, ensureOffscreen } from './offscreen-host.ts';
 import { readPage } from './page.ts';
@@ -34,6 +34,13 @@ export async function inTab<Args extends unknown[], Result>(
 }
 
 export const hidePanel = (tabId: number) => inTab(tabId, removePanel, []).catch(() => {});
+
+/** Presses Next, falling back to the button the user pointed at on this site. */
+async function pressNext(tabId: number): Promise<boolean | undefined> {
+  const url = (await chrome.tabs.get(tabId).catch(() => undefined))?.url;
+  const origin = URL.parse(url ?? '')?.origin;
+  return inTab(tabId, clickNext, [(origin && (await getNextButtons())[origin]) || null]);
+}
 
 /** Call before anything that changes the page or the job. */
 async function assertRunning(job: Job): Promise<void> {
@@ -56,14 +63,20 @@ async function ask(job: Job, stage: 'answer' | 'check'): Promise<void> {
   if (!page) throw new Error('This page cannot be read.');
   page.questions = quiz.questions;
 
-  const instructions = [quiz.instructions, stage === 'check' ? checkPrompt(quiz.answers) : ''].join('\n').trim();
+  const again = stage === 'answer' && quiz.retried === quiz.page;
+  const instructions = [
+    quiz.instructions,
+    stage === 'check' ? checkPrompt(quiz.answers) : '',
+    again ? 'Your last reply left a question out. Choose one option number for every question.' : '',
+  ].join('\n').trim();
+  quiz.codeFiles = page.text.split('Full code shown on the page:').length - 1;
   const { request, redacted, findings, note } = prepareRequest(settings, 'answer', instructions, page);
   quiz.stage = stage;
   job.note = note;
   job.site ||= URL.parse(page.url)?.hostname || 'local page';
   await progress(job, `page ${quiz.page}: ${stage === 'answer' ? 'finding answers' : 'checking answers again'}…`);
   // One log entry per page: the second check sends the same page content.
-  if (stage === 'answer') {
+  if (stage === 'answer' && !again) {
     await addAuditEntry({
       id: `${job.id}-${quiz.page}`,
       time: Date.now(),
@@ -133,7 +146,7 @@ async function moveOn(job: Job): Promise<void> {
   quiz.seen.push(current);
 
   await assertRunning(job);
-  if (await inTab(quiz.tabId, clickNext, [])) {
+  if (await pressNext(quiz.tabId)) {
     await progress(job, 'moving to the next page…');
     const questions = await waitForChange(job, current, 10_000);
     if (isNew(job, questions)) return nextPage(job, questions);
@@ -166,7 +179,7 @@ async function moveOn(job: Job): Promise<void> {
     await assertRunning(job);
     const questions = await inTab(quiz.tabId, collectQuestions, []).catch(() => undefined);
     if (questions && (await another(questions).catch(() => false))) break;
-    if (await inTab(quiz.tabId, clickNext, []).catch(() => false)) {
+    if (await pressNext(quiz.tabId).catch(() => false)) {
       pressedNext = true;
       await progress(job, 'moving to the next question…');
       break;
@@ -185,6 +198,11 @@ async function handleReply(job: Job, reply: string): Promise<void> {
   const quiz = job.quiz!;
   if (quiz.stage === 'answer') {
     quiz.answers = parseAnswers(reply, quiz.questions);
+    // One more try, only when something was left out.
+    if (quiz.answers.length < quiz.questions.length && quiz.retried !== quiz.page) {
+      quiz.retried = quiz.page;
+      return ask(job, 'answer');
+    }
     if (quiz.doubleCheck) return ask(job, 'check');
   }
 
@@ -194,7 +212,7 @@ async function handleReply(job: Job, reply: string): Promise<void> {
   const selected = (await inTab(quiz.tabId, applyAnswers, [answers])) ?? [];
   for (const q of quiz.questions) {
     const answer = selected.includes(q.id) ? answers.find((a) => a.q === q.id) : undefined;
-    const missing = answers.some((a) => a.q === q.id) ? 'could not be clicked' : 'the model gave no answer';
+    const missing = answers.some((a) => a.q === q.id) ? 'could not be clicked' : `the model gave no answer. It replied: ${reply.trim().slice(0, 150)} (code viewers read: ${quiz.codeFiles ?? 0})`;
     const chosen = answer ? (answer.text ?? answer.options.map((n) => q.options[n - 1]).join('; ')) : missing;
     const note = changed.includes(q.id) ? ' (changed on second check)' : '';
     quiz.log.push(`Page ${quiz.page}, Q${q.id}: ${chosen}${note}`);
@@ -232,7 +250,7 @@ async function skipAnswered(job: Job, questions: Question[]): Promise<Question[]
   for (let skipped = 0; skipped < MAX_PAGES; skipped++) {
     if (!(await inTab(tabId, isAnswered, []))) return questions;
     await assertRunning(job);
-    if (!(await inTab(tabId, clickNext, []))) {
+    if (!(await pressNext(tabId))) {
       throw new Error('This question is already answered and there is no Next button to press.');
     }
     await progress(job, 'already answered, pressing Next…');

@@ -16,7 +16,15 @@ export async function chat(request: AiRequest, signal?: AbortSignal): Promise<st
     headers: { 'Content-Type': 'application/json', 'x-goog-api-key': request.apiKey },
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: request.system }] },
-      contents: [{ role: 'user', parts: [{ text: request.user }] }],
+      contents: [
+        {
+          role: 'user',
+          parts: [
+            { text: request.user },
+            ...(request.image ? [{ inlineData: { mimeType: 'image/jpeg', data: request.image.split(',')[1] } }] : []),
+          ],
+        },
+      ],
     }),
     signal,
   });

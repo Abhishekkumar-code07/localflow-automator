@@ -3,6 +3,10 @@
   "name": "LocalFlow Automator",
   "version": "0.1.0",
   "description": "Run AI tasks on the current page with your own local model or API key, with local redaction before cloud calls.",
+  "commands": {
+    "_execute_action": { "suggested_key": { "default": "Alt+C" } },
+    "snip": { "suggested_key": { "default": "Alt+S" }, "description": "Snip and solve part of the page" }
+  },
   "minimum_chrome_version": "116",
   "permissions": ["activeTab", "scripting", "storage", "offscreen"],
   "host_permissions": [

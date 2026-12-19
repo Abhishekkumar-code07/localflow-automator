@@ -11,9 +11,12 @@ import {
   getDraft,
   getJob,
   getSettings,
+  getSnipStyle,
   saveDraft,
   saveSettings,
+  saveSnipStyle,
 } from '../shared/storage.ts';
+import type { SnipStyle } from '../shared/snip.ts';
 import type { AnswerMode, AuditEntry, Chat, Job, Message, ProviderId, Settings, TaskId } from '../shared/types.ts';
 
 const $ = <T extends HTMLElement = HTMLInputElement>(selector: string) => document.querySelector<T>(selector)!;
@@ -147,11 +150,23 @@ modelSelect.addEventListener('change', () => {
   readSettings();
 });
 
+// Shortcut. Only Chrome can set it, on its own page.
+async function showShortcut(): Promise<void> {
+  const commands = await chrome.commands.getAll();
+  const key = commands.find((c) => c.name === '_execute_action')?.shortcut;
+  $('#shortcut').textContent = key ? `${key} opens LocalFlow.` : 'No shortcut set for opening LocalFlow.';
+  const snip = commands.find((c) => c.name === 'snip')?.shortcut;
+  $('#snip-shortcut').textContent = snip ? `${snip} starts a snip.` : 'No shortcut set for Snip and solve.';
+}
+$('#change-shortcut').addEventListener('click', () => void chrome.tabs.create({ url: 'chrome://extensions/shortcuts' }));
+void showShortcut();
+
 // Mode
 function showMode(): void {
   const auto = selectedMode() === 'auto';
   $('#confirm-row').hidden = !auto;
   $('#double-row').hidden = !auto;
+  $('#pick-next').hidden = !auto;
   $('#solve').textContent = auto ? 'Complete quiz' : 'Solve questions';
   $('#mode-hint').textContent = auto
     ? 'Type "complete all" to answer, click and submit. Anything else is a question.'
@@ -198,6 +213,7 @@ function render(): void {
   $('#cancel').hidden = !running;
   $('#copy').hidden = !chat.messages.some((m) => m.role === 'assistant');
   sendButton.disabled = Boolean(chat.pendingId);
+  $<HTMLButtonElement>('#snip').disabled = Boolean(chat.pendingId);
   for (const chip of chips) chip.disabled = running;
 }
 
@@ -269,6 +285,24 @@ for (const chip of chips) {
   chip.addEventListener('click', () => void runTask(chip.dataset.task as TaskId, chip.textContent!));
 }
 
+// Snip and solve, and pointing at a Next button. Both carry on in the page, so the popup gets out of the way.
+const snipStyle = $<HTMLSelectElement>('#snip-style');
+snipStyle.addEventListener('change', () => void saveSnipStyle(snipStyle.value as SnipStyle));
+$('#snip').addEventListener('click', async () => {
+  const tabId = await activeTabId();
+  if (tabId === undefined) return;
+  setStatus('');
+  await saveSnipStyle(snipStyle.value as SnipStyle);
+  if (!(await send({ target: 'background', type: 'SNIP', tabId, instructions: input.value.trim() }))) return;
+  input.value = '';
+  rememberDraft();
+  window.close();
+});
+$('#pick-next').addEventListener('click', async () => {
+  const tabId = await activeTabId();
+  if (tabId !== undefined && (await send({ target: 'background', type: 'PICK_NEXT', tabId }))) window.close();
+});
+
 $('#cancel').addEventListener('click', () => void send({ target: 'background', type: 'CANCEL' }));
 $('#clear-chat').addEventListener('click', () => void clearChat());
 $('#copy').addEventListener('click', async () => {
@@ -286,7 +320,12 @@ function describe(entry: AuditEntry): HTMLLIElement {
   when.className = 'hint';
   when.textContent = new Date(entry.time).toLocaleString();
   const detail = document.createElement('div');
-  if (!entry.redacted) detail.textContent = 'Local model: nothing masked.';
+  if (entry.image) {
+    const typed = entry.findings.length ? ` Masked ${entry.findings.length} in your typed words.` : '';
+    detail.textContent = entry.redacted
+      ? `Screenshot sent as it is: pictures can't be masked.${typed}`
+      : 'Screenshot read by a local model.';
+  } else if (!entry.redacted) detail.textContent = 'Local model: nothing masked.';
   else if (entry.findings.length === 0) detail.textContent = 'No sensitive patterns found.';
   else {
     const counts = new Map<string, number>();
@@ -324,6 +363,7 @@ chrome.storage.onChanged.addListener((changes) => {
 
 settings = await getSettings();
 fillSettings();
+snipStyle.value = await getSnipStyle();
 const draft = await getDraft();
 if (draft) {
   input.value = draft.customPrompt;

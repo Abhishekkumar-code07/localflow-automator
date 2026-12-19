@@ -1,4 +1,4 @@
-import type { Answer, Question } from '../shared/types.ts';
+import type { Answer, NextButton, Question } from '../shared/types.ts';
 
 // Each function here is injected with chrome.scripting.executeScript({ func }).
 // Chrome serializes it, so it must not use anything declared outside its own body.
@@ -269,17 +269,22 @@ export function buttonNames(): string[] {
     .slice(0, 10);
 }
 
-/** Presses the page's Next button, if it has one. */
-export function clickNext(): boolean {
+/** Presses the page's Next button, if it has one. `saved` is used only when no usual label is found. */
+export function clickNext(saved?: NextButton | null): boolean {
   const label = /^(next( (question|page))?|save (and|&) next|continue)\s*[>›»→]*$/i;
-  const button = [
+  const usable = (el: HTMLElement) => el.checkVisibility() && !el.matches(':disabled, [aria-disabled="true"]');
+  const textOf = (el: HTMLElement) => (el.innerText || (el as HTMLInputElement).value || '').trim();
+  const clickable = [
     ...document.querySelectorAll<HTMLElement>('button, input[type=submit], input[type=button], [role=button], a'),
-  ].find(
-    (el) =>
-      el.checkVisibility() &&
-      !el.matches(':disabled, [aria-disabled="true"]') &&
-      label.test((el.innerText || (el as HTMLInputElement).value || '').trim()),
-  );
+  ];
+  let button = clickable.find((el) => usable(el) && label.test(textOf(el)));
+  if (!button && saved) {
+    const same = (el: HTMLElement) => (textOf(el) || el.getAttribute('aria-label') || '').trim().slice(0, 80) === saved.text;
+    const spot = document.querySelector<HTMLElement>(saved.selector);
+    // The same place with the same words, or else the same words elsewhere.
+    button =
+      spot && usable(spot) && same(spot) ? spot : saved.text ? clickable.find((el) => usable(el) && same(el)) : undefined;
+  }
   // Deferred so this result gets back before the page navigates away.
   if (button) setTimeout(() => button.click(), 50);
   return Boolean(button);

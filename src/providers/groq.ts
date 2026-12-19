@@ -14,7 +14,15 @@ export async function chat(request: AiRequest, signal?: AbortSignal): Promise<st
         model: request.model,
         messages: [
           { role: 'system', content: request.system },
-          { role: 'user', content: request.user },
+          {
+            role: 'user',
+            content: request.image
+              ? [
+                  { type: 'text', text: request.user },
+                  { type: 'image_url', image_url: { url: request.image } },
+                ]
+              : request.user,
+          },
         ],
       }),
       signal,

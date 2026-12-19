@@ -6,7 +6,8 @@ export const QUIZ_PROMPT = [
   '"q" is the question number and "options" holds option numbers.',
   'Give exactly one option unless the question says several may be chosen, then give every correct one.',
   'For a question marked "type the answer", reply {"q":3,"text":"Paris"} instead, with only the exact text to type.',
-  'Leave out any question you cannot answer.',
+  'Answer every question, picking the most likely option even if you are unsure.',
+  'Always reply in that form, even when an option itself looks like [] or JSON: give its option number.',
 ].join(' ');
 
 export function formatQuestions(questions: Question[]): string {
@@ -43,7 +44,12 @@ export function parseAnswers(reply: string, questions: Question[]): Answer[] {
       continue;
     }
     if (!Array.isArray(item.options)) continue;
-    const options = [...new Set<number>(item.options)].filter(
+    // Models sometimes quote the number, or write out the option instead.
+    const numbers = (item.options as unknown[]).map((value) => {
+      if (typeof value !== 'string') return value as number;
+      return /^\d+$/.test(value.trim()) ? Number(value) : question.options.indexOf(value.trim()) + 1;
+    });
+    const options = [...new Set(numbers)].filter(
       (n) => Number.isInteger(n) && n >= 1 && n <= question.options.length,
     );
     if (options.length === 0 || (!question.multiple && options.length > 1)) continue;

@@ -42,3 +42,10 @@ test('typed answers accept text and numbers, but not placeholders or blanks', ()
     { q: 2, options: [], text: '42' },
   ]);
 });
+
+test('accepts options given as text or quoted numbers', () => {
+  const questions = [{ id: 1, multiple: false, text: 'Body?', options: ['[]', 'undefined'] }];
+  const expected = [{ q: 1, options: [1] }];
+  assert.deepEqual(parseAnswers('[{"q":1,"options":["[]"]}]', questions), expected);
+  assert.deepEqual(parseAnswers('[{"q":1,"options":["1"]}]', questions), expected);
+});

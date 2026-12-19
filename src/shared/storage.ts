@@ -1,4 +1,5 @@
-import type { AnswerMode, AuditEntry, Chat, Job, Settings } from './types.ts';
+import type { SnipStyle } from './snip.ts';
+import type { AnswerMode, AuditEntry, Chat, Job, NextButton, Settings } from './types.ts';
 import { DEFAULT_SETTINGS } from './defaults.ts';
 
 const MAX_AUDIT_ENTRIES = 50;
@@ -77,4 +78,21 @@ export async function saveChat(chat: Chat): Promise<void> {
 
 export async function clearChat(): Promise<void> {
   await chrome.storage.local.remove('chat');
+}
+
+export async function getSnipStyle(): Promise<SnipStyle> {
+  return ((await chrome.storage.local.get('snipStyle')).snipStyle ?? 'short') as SnipStyle;
+}
+
+export async function saveSnipStyle(style: SnipStyle): Promise<void> {
+  await chrome.storage.local.set({ snipStyle: style });
+}
+
+/** Next buttons the user pointed at, by site. */
+export async function getNextButtons(): Promise<Record<string, NextButton>> {
+  return ((await chrome.storage.local.get('nextButtons')).nextButtons ?? {}) as Record<string, NextButton>;
+}
+
+export async function saveNextButton(origin: string, button: NextButton): Promise<void> {
+  await chrome.storage.local.set({ nextButtons: { ...(await getNextButtons()), [origin]: button } });
 }
