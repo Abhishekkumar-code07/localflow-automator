@@ -2,6 +2,7 @@ import type { ProviderId, Settings } from './types.ts';
 
 export const DEFAULT_SETTINGS: Settings = {
   provider: 'ollama',
+  autoSwitch: false,
   ollama: { model: 'llama3.2', redact: false },
   nano: { model: 'gemini-nano' },
   gemini: { apiKey: '', model: 'gemini-3.5-flash-lite' },
@@ -14,6 +15,9 @@ export const PROVIDER_NAMES: Record<ProviderId, string> = {
   gemini: 'Gemini',
   groq: 'Groq',
 };
+
+/** Tried when the chosen Groq model reaches its limit. Each model has its own. */
+export const GROQ_BACKUPS = ['openai/gpt-oss-20b', 'openai/gpt-oss-120b'];
 
 /** Longest page content sent per request, in characters. */
 export const MAX_PAGE_CHARS: Record<ProviderId, number> = {

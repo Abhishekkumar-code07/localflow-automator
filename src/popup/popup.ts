@@ -70,6 +70,7 @@ function fillSettings(): void {
   for (const radio of providerRadios) radio.checked = radio.value === settings.provider;
   $('#ollama-model').value = settings.ollama.model;
   $('#ollama-redact').checked = settings.ollama.redact;
+  $('#auto-switch').checked = settings.autoSwitch === true;
   $('#gemini-key').value = settings.gemini.apiKey;
   $('#gemini-model').value = settings.gemini.model;
   $('#groq-key').value = settings.groq.apiKey;
@@ -82,6 +83,7 @@ function readSettings(): void {
     provider: providerRadios.find((r) => r.checked)!.value as ProviderId,
     ollama: { model: $('#ollama-model').value.trim(), redact: $('#ollama-redact').checked },
     nano: settings.nano,
+    autoSwitch: $('#auto-switch').checked,
     gemini: { apiKey: $('#gemini-key').value.trim(), model: $('#gemini-model').value.trim() },
     groq: { apiKey: $('#groq-key').value.trim(), model: $('#groq-model').value.trim() },
   };
@@ -296,6 +298,11 @@ function describe(entry: AuditEntry): HTMLLIElement {
       [...counts].map(([key, n]) => (n > 1 ? `${key} ×${n}` : key)).join(', ');
   }
   item.append(title, when, detail);
+  if (entry.switchedTo) {
+    const moved = document.createElement('div');
+    moved.textContent = `Limit reached, so also sent to ${entry.switchedTo}.`;
+    item.append(moved);
+  }
   return item;
 }
 

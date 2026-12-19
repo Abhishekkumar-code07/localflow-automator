@@ -1,6 +1,7 @@
+import { PROVIDER_NAMES } from '../shared/defaults.ts';
 import { prepareRequest } from '../shared/prepare.ts';
-import { addAuditEntry, getChat, getJob, getSettings, saveChat, saveJob } from '../shared/storage.ts';
-import type { Job, Message } from '../shared/types.ts';
+import { addAuditEntry, getChat, getJob, getSettings, markSwitched, saveChat, saveJob } from '../shared/storage.ts';
+import type { Job, Message, ProviderId } from '../shared/types.ts';
 import { askFollowUp, finishFollowUp } from './chat.ts';
 import { closeOffscreen, ensureOffscreen, hasOffscreen } from './offscreen-host.ts';
 import { readPage } from './page.ts';
@@ -80,7 +81,26 @@ async function runTask(message: Extract<Message, { type: 'RUN_TASK' }>): Promise
   }
 }
 
+const nameOf = (provider: ProviderId, model: string) => `${PROVIDER_NAMES[provider]} (${model})`;
+
+/** Records in the audit log that page content is also going to a backup model. */
+async function recordBackup({ jobId, provider, model }: Extract<Message, { type: 'BACKUP' }>): Promise<void> {
+  const job = await getJob();
+  await markSwitched(job?.id === jobId && job.quiz ? `${jobId}-${job.quiz.page}` : jobId, nameOf(provider, model));
+}
+
+/** Tells the user that a backup answered. */
+async function noteSwitch(jobId: string, { provider, model, note }: NonNullable<Extract<Message, { type: 'DONE' }>['switched']>): Promise<void> {
+  const job = await getJob();
+  if (job?.id !== jobId || job.status !== 'running') return;
+  const line = [`Limit reached, so ${nameOf(provider, model)} answered.`, note].filter(Boolean).join(' ');
+  if (!job.quiz) job.note = line;
+  else if (!job.quiz.log.includes(line)) job.quiz.log.push(line);
+  await saveJob(job);
+}
+
 async function finishTask(message: Extract<Message, { type: 'DONE' }>): Promise<void> {
+  if (message.switched) await noteSwitch(message.jobId, message.switched);
   if (await finishFollowUp(message.jobId, message.text, message.error)) return;
   const job = await getJob();
   if (job?.id !== message.jobId || job.status !== 'running') return;
@@ -112,6 +132,7 @@ chrome.runtime.onMessage.addListener((message: Message, sender, sendResponse) =>
     message.type === 'RUN_TASK' ? runTask(message)
     : message.type === 'CHAT' ? askFollowUp(message)
     : message.type === 'DONE' ? finishTask(message)
+    : message.type === 'BACKUP' ? recordBackup(message)
     : cancelTask();
   work.then(
     () => sendResponse({}),

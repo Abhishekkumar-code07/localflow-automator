@@ -87,6 +87,9 @@
         <input id="groq-model" spellcheck="false" />
       </div>
 
+      <label class="check"><input type="checkbox" id="auto-switch" /> When Gemini or Groq hits a limit, switch automatically</label>
+      <p class="hint">Uses your other Groq model and any other key you added, so page content (still masked) may go to either company.</p>
+
       <button id="load-models">Test connection and list models</button>
       <select id="models" hidden></select>
       <p id="settings-status" class="hint" role="status"></p>

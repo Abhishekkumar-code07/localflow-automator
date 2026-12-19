@@ -56,6 +56,13 @@ setx OLLAMA_ORIGINS "chrome-extension://*"
 This allows every installed Chrome extension to call your Ollama. To allow only this one, use
 `chrome-extension://<id>`, with the ID shown on `chrome://extensions`.
 
+## Switching at a limit
+
+Turn on **switch automatically** under Settings. When Gemini or Groq reaches a limit, the same request goes to
+another Groq model (each has its own limit) or to your other provider, if you added its key. Page content is masked
+the same way, but it may then reach both companies; the audit log shows when that happened. Ollama and Gemini Nano
+are never switched.
+
 ## One box for tasks and questions
 
 Type in the box on the **Tasks** tab. A short order such as "complete all" or "solve the quiz" runs the quiz in the

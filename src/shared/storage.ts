@@ -9,6 +9,7 @@ export async function getSettings(): Promise<Settings> {
     provider: stored.provider ?? DEFAULT_SETTINGS.provider,
     ollama: { ...DEFAULT_SETTINGS.ollama, ...stored.ollama },
     nano: { ...DEFAULT_SETTINGS.nano },
+    autoSwitch: stored.autoSwitch ?? false,
     gemini: { ...DEFAULT_SETTINGS.gemini, ...stored.gemini },
     groq: { ...DEFAULT_SETTINGS.groq, ...stored.groq },
   };
@@ -50,6 +51,14 @@ export async function getAuditLog(): Promise<AuditEntry[]> {
 export async function addAuditEntry(entry: AuditEntry): Promise<void> {
   const log = await getAuditLog();
   await chrome.storage.local.set({ audit: [entry, ...log].slice(0, MAX_AUDIT_ENTRIES) });
+}
+
+export async function markSwitched(id: string, switchedTo: string): Promise<void> {
+  const log = await getAuditLog();
+  await chrome.storage.local.set({ audit: log.map((e) => {
+    if (e.id !== id || e.switchedTo?.includes(switchedTo)) return e;
+    return { ...e, switchedTo: e.switchedTo ? `${e.switchedTo}, ${switchedTo}` : switchedTo };
+  }) });
 }
 
 export async function clearAuditLog(): Promise<void> {

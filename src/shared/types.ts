@@ -27,6 +27,8 @@ export interface Settings {
   nano: { model: string };
   gemini: { apiKey: string; model: string };
   groq: { apiKey: string; model: string };
+  /** At a limit, carry on with another cloud model the user has a key for. */
+  autoSwitch?: boolean;
 }
 
 export interface AiRequest {
@@ -35,6 +37,10 @@ export interface AiRequest {
   apiKey: string;
   system: string;
   user: string;
+  /** Tried in order when a limit is reached. */
+  fallbacks?: AiRequest[];
+  /** On a backup: how the page had to be cut to fit it. */
+  note?: string;
 }
 
 export interface PageData {
@@ -61,6 +67,8 @@ export interface AuditEntry {
   model: string;
   redacted: boolean;
   findings: Finding[];
+  /** Set when a limit moved the request to another model. */
+  switchedTo?: string;
 }
 
 export interface QuizRun {
@@ -104,5 +112,7 @@ export type Message =
   | { target: 'background'; type: 'CHAT'; tabId: number; question: string }
   | { target: 'background'; type: 'RUN_TASK'; tabId: number; task: TaskId; label: string; customPrompt: string; includeForms: boolean; mode: AnswerMode; doubleCheck: boolean }
   | { target: 'background'; type: 'CANCEL' }
-  | { target: 'background'; type: 'DONE'; jobId: string; text?: string; error?: string }
+  | { target: 'background'; type: 'DONE'; jobId: string; text?: string; error?: string; switched?: { provider: ProviderId; model: string; note?: string } }
+  /** Sent before page content goes to a backup, so the audit log has it even if that fails. */
+  | { target: 'background'; type: 'BACKUP'; jobId: string; provider: ProviderId; model: string }
   | { target: 'offscreen'; type: 'CALL'; jobId: string; request: AiRequest };

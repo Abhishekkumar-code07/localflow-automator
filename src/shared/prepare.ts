@@ -1,5 +1,5 @@
 import { sanitize } from '../privacy/sanitizer.ts';
-import { MAX_PAGE_CHARS, PROVIDER_NAMES } from './defaults.ts';
+import { GROQ_BACKUPS, MAX_PAGE_CHARS, PROVIDER_NAMES } from './defaults.ts';
 import { formatQuestions, QUIZ_PROMPT } from './quiz.ts';
 import { buildPrompt, SYSTEM_PROMPT } from './tasks.ts';
 import type { AiRequest, Finding, PageData, ProviderId, Settings, TaskId } from './types.ts';
@@ -32,8 +32,38 @@ export interface Prepared {
   note?: string;
 }
 
-/** The single path from scraped data to an outgoing request. */
+/** Other cloud models the user has a key for. Local providers are never switched. */
+function backups(settings: Settings): Settings[] {
+  const { provider, gemini, groq } = settings;
+  if (provider !== 'gemini' && provider !== 'groq') return [];
+  const groqModels = [...new Set([groq.model.trim(), ...GROQ_BACKUPS])].filter(Boolean);
+  const onGroq = groq.apiKey.trim()
+    ? groqModels.map((model): Settings => ({ ...settings, provider: 'groq', groq: { ...groq, model } }))
+    : [];
+  if (provider === 'gemini') return onGroq;
+  const onGemini: Settings[] = gemini.apiKey.trim() && gemini.model.trim() ? [{ ...settings, provider: 'gemini' }] : [];
+  return [...onGroq.filter((s) => s.groq.model !== groq.model.trim()), ...onGemini];
+}
+
+/** The single path from scraped data to an outgoing request, including any backups. */
 export function prepareRequest(
+  settings: Settings,
+  task: TaskId,
+  customPrompt: string,
+  page: PageData,
+): Prepared {
+  const prepared = prepareOne(settings, task, customPrompt, page);
+  if (settings.autoSwitch) {
+    const others = backups(settings).map((s) => {
+      const { request, note } = prepareOne(s, task, customPrompt, page);
+      return { ...request, note };
+    });
+    if (others.length) prepared.request.fallbacks = others;
+  }
+  return prepared;
+}
+
+function prepareOne(
   settings: Settings,
   task: TaskId,
   customPrompt: string,
