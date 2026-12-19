@@ -3,6 +3,8 @@
 A Chrome extension that runs AI tasks on the current page using your own local model or your own API key:
 summarize a page, pull out key data, ask questions about it, or work through practice quizzes.
 
+**[▶ Watch the 1-minute demo](demo/localflow-demo.mp4)** (sample data; replies shown are from a stand-in AI)
+
 ## Disclaimer
 
 **This project is for study help and for automating your own tasks only.**
