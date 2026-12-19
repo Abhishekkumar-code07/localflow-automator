@@ -1,8 +1,10 @@
+import { insertCode } from '../content/insert.ts';
 import { listModels } from '../providers/index.ts';
 import * as nano from '../providers/nano.ts';
-import { isQuizCommand } from '../shared/command.ts';
+import { readCommand } from '../shared/command.ts';
 import { PROVIDER_NAMES } from '../shared/defaults.ts';
 import { isOllamaCloudModel } from '../shared/prepare.ts';
+import { codeInReply } from '../shared/reply-code.ts';
 import {
   clearAuditLog,
   clearChat,
@@ -16,6 +18,7 @@ import {
   saveSettings,
   saveSnipStyle,
 } from '../shared/storage.ts';
+import { setUpVoice } from './voice.ts';
 import type { SnipStyle } from '../shared/snip.ts';
 import type { AnswerMode, AuditEntry, Chat, Job, Message, ProviderId, Settings, TaskId } from '../shared/types.ts';
 
@@ -157,6 +160,8 @@ async function showShortcut(): Promise<void> {
   $('#shortcut').textContent = key ? `${key} opens LocalFlow.` : 'No shortcut set for opening LocalFlow.';
   const snip = commands.find((c) => c.name === 'snip')?.shortcut;
   $('#snip-shortcut').textContent = snip ? `${snip} starts a snip.` : 'No shortcut set for Snip and solve.';
+  const voice = commands.find((c) => c.name === 'voice')?.shortcut;
+  $('#voice-shortcut').textContent = voice ? `${voice} opens LocalFlow and listens.` : 'No shortcut set for the microphone.';
 }
 $('#change-shortcut').addEventListener('click', () => void chrome.tabs.create({ url: 'chrome://extensions/shortcuts' }));
 void showShortcut();
@@ -212,9 +217,33 @@ function render(): void {
 
   $('#cancel').hidden = !running;
   $('#copy').hidden = !chat.messages.some((m) => m.role === 'assistant');
+  $('#insert').hidden = !lastCode();
   sendButton.disabled = Boolean(chat.pendingId);
   $<HTMLButtonElement>('#snip').disabled = Boolean(chat.pendingId);
   for (const chip of chips) chip.disabled = running;
+}
+
+/** The code in the latest reply, if it has any. */
+const lastCode = () => codeInReply(chat.messages.findLast((m) => m.role === 'assistant')?.text ?? '');
+
+/** Puts that code in the page's editor. Returns false if it couldn't. */
+async function insertLastCode(): Promise<boolean> {
+  const code = lastCode();
+  const tabId = await activeTabId();
+  if (!code || tabId === undefined) {
+    setStatus('The last reply has no code to insert.');
+    return false;
+  }
+  const done = await chrome.scripting
+    .executeScript({ target: { tabId }, func: insertCode, args: [code], world: 'MAIN' })
+    .then(([result]) => result?.result === true)
+    .catch(() => false);
+  setStatus(
+    done
+      ? "Replaced the editor's code (Ctrl+Z in the editor undoes it). Check it, then run it yourself."
+      : 'No code editor that can be filled was found here. Use Copy and paste it instead.',
+  );
+  return done;
 }
 
 const setStatus = (text: string) => ($('#status').textContent = text);
@@ -256,14 +285,36 @@ async function runTask(task: TaskId, label: string): Promise<boolean> {
   return started;
 }
 
-/** One box for both: an order to do the quiz starts it, anything else is a question. */
-async function submitMessage(): Promise<void> {
+function setMode(mode: AnswerMode): void {
+  for (const radio of modeRadios) radio.checked = radio.value === mode;
+  showMode();
+  rememberDraft();
+}
+
+/** One box for both: an order is carried out, anything else is a question. */
+async function submitMessage(spoken = false): Promise<void> {
   const text = input.value.trim();
-  if (!text || sendButton.disabled) return;
+  if (!text) return;
+  const command = readCommand(text, spoken);
+  // Stop works even while an answer is still on its way.
+  if (sendButton.disabled && command?.kind !== 'stop') return;
   input.value = '';
 
-  let sent: boolean;
-  if (isQuizCommand(text)) {
+  let sent = true;
+  if (command?.kind === 'stop') {
+    if (job?.status === 'running') sent = await send({ target: 'background', type: 'CANCEL' });
+    else setStatus('Nothing is running.');
+  } else if (command?.kind === 'insert') {
+    sent = await insertLastCode();
+  } else if (command?.kind === 'snip') {
+    $<HTMLButtonElement>('#snip').click();
+  } else if (command?.kind === 'auto-mode' || command?.kind === 'manual-mode') {
+    setMode(command.kind === 'auto-mode' ? 'auto' : 'manual');
+    setStatus(command.kind === 'auto-mode' ? 'Automatic mode.' : 'Manual mode.');
+  } else if (command?.kind === 'summarize' || command?.kind === 'extract') {
+    sent = await runTask(command.kind, text);
+  } else if (command?.kind === 'quiz') {
+    if (command.auto) setMode('auto');
     sent = await runTask('answer', text);
   } else {
     const tabId = await activeTabId();
@@ -276,6 +327,15 @@ async function submitMessage(): Promise<void> {
 }
 
 sendButton.addEventListener('click', () => void submitMessage());
+const toggleVoice = setUpVoice({
+  button: $<HTMLButtonElement>('#voice'),
+  input,
+  setStatus: (text) => setStatus(text),
+  onSpoken: (send) => {
+    if (send) void submitMessage(true);
+    else rememberDraft();
+  },
+});
 input.addEventListener('keydown', (event) => {
   if (event.key !== 'Enter' || event.shiftKey) return;
   event.preventDefault();
@@ -304,6 +364,7 @@ $('#pick-next').addEventListener('click', async () => {
 });
 
 $('#cancel').addEventListener('click', () => void send({ target: 'background', type: 'CANCEL' }));
+$('#insert').addEventListener('click', () => void insertLastCode());
 $('#clear-chat').addEventListener('click', () => void clearChat());
 $('#copy').addEventListener('click', async () => {
   const last = chat.messages.findLast((m) => m.role === 'assistant');
@@ -378,3 +439,15 @@ render();
 // The result is now on screen, so the icon mark has done its work.
 if (job?.status !== 'running') void chrome.action.setBadgeText({ text: '' });
 showAudit(await getAuditLog());
+
+// The microphone shortcut: it opens the popup and listens, or stops listening if the popup is already open.
+async function takeVoiceRequest(): Promise<void> {
+  const { voiceRequest } = await chrome.storage.session.get('voiceRequest');
+  if (typeof voiceRequest !== 'number') return;
+  await chrome.storage.session.remove('voiceRequest');
+  if (Date.now() - voiceRequest < 3000) toggleVoice();
+}
+chrome.storage.session.onChanged.addListener((changes) => {
+  if (changes.voiceRequest?.newValue) void takeVoiceRequest();
+});
+await takeVoiceRequest();

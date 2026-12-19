@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>LocalFlow microphone</title>
+    <script type="module" src="mic.js"></script>
+    <style>
+      :root { color-scheme: light dark; }
+      body { max-width: 480px; margin: 48px auto; padding: 0 16px; font: 15px/1.5 system-ui, sans-serif; }
+    </style>
+  </head>
+  <body>
+    <h1>Allow the microphone</h1>
+    <p>Choose <strong>Allow</strong> when Chrome asks. This is needed only once.</p>
+    <p>
+      LocalFlow listens only after you press the microphone button. Chrome sends what you say to Google to turn it into
+      text. LocalFlow does not record or store the sound.
+    </p>
+    <p id="result" role="status"></p>
+  </body>
+</html>

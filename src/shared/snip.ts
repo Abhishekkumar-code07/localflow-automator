@@ -14,7 +14,7 @@ const STYLES: Record<SnipStyle, string> = {
   short: 'Give the answer first, then a brief reason.',
   answer: 'Reply with only the answer, with no explanation.',
   explain: 'Explain the solution step by step, then state the answer.',
-  code: 'Reply with only the code that solves it.',
+  code: 'Reply with only the code that solves it, in one ``` block.',
 };
 
 const SYSTEM = [

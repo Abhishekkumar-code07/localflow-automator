@@ -62,7 +62,7 @@ This allows every installed Chrome extension to call your Ollama. To allow only 
 `chrome://extensions/shortcuts`). Chrome requires Ctrl or Alt in the combination. If another extension already
 uses Alt+C, set yours there.
 
-**Alt+S** starts a snip, and can be changed in the same place.
+**Alt+S** starts a snip and **Alt+M** opens LocalFlow listening. Both can be changed in the same place.
 
 ## Snip and solve
 
@@ -76,6 +76,13 @@ preview model), or a vision model in Ollama such as `llama3.2-vision`. Gemini Na
 **A picture cannot be masked**, so anything visible inside your box is sent as it is. Snip has been tried with real Gemini; with Groq and Ollama only with a
 stand-in model so far.
 
+## Code questions
+
+Ask in the box, for example "write the C++ code for this problem". LocalFlow reads the problem and the starter code in
+the editor. When a reply contains code, **Insert into editor** (or say "insert the code") replaces the editor's content
+with it. Nothing is run or submitted, and Ctrl+Z in the editor undoes it. Ace, Monaco and CodeMirror editors are
+supported; elsewhere use **Copy last reply**. Read the code and test it: AI code can be wrong.
+
 ## Switching at a limit
 
 Turn on **switch automatically** under Settings. When Gemini or Groq reaches a limit, the same request goes to
@@ -88,6 +95,28 @@ are never switched.
 Type in the box on the **Tasks** tab. A short order such as "complete all" or "solve the quiz" runs the quiz in the
 selected mode. Anything else is a question, answered using the current page, the last result and the conversation.
 The buttons above the box run Summarize, Key data and Solve questions. **Clear chat** removes the saved conversation.
+
+## Speak a task
+
+Press the round microphone beside Send, or **Alt+M**, and say what you want. It is sent when you stop talking. The same
+orders also work typed.
+
+| Say | It does |
+| --- | --- |
+| "complete all", "solve these questions" | Runs the quiz in the selected mode |
+| "answer all one by one", "automatically solve everything", "fill all the answers" | Switches to Automatic and runs it |
+| "stop", "cancel the automation" | Stops the run |
+| "snip and solve", "summarize this page", "show the key data" | Presses that button |
+| "automatic mode", "manual mode" | Changes the mode |
+| Anything else | Asked as a question |
+
+Only plain orders are carried out: a question, or a sentence with "don't", "not" or "without", never starts anything.
+Orders are understood in English. If the box already holds typed text, your words are added to it and nothing is sent until you press
+Send. The first time, a tab opens so you can allow the microphone.
+
+This uses Chrome's speech recognition, which **sends the sound to Google** to turn it into text, whichever AI provider
+you chose. Nothing is masked in the sound. It needs an internet connection, and some browsers, such as Brave, don't
+provide it. Automatic mode still asks you to tick the confirmation box first.
 
 ## Multiple-choice quizzes
 

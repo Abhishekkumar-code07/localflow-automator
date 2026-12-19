@@ -23,6 +23,19 @@ button { cursor: pointer; }
 button:disabled { cursor: default; opacity: 0.6; }
 .primary { background: var(--accent); border-color: var(--accent); color: light-dark(#fff, #10221d); font-weight: 600; flex: 1; }
 .row { display: flex; gap: 8px; }
+#voice {
+  flex: none; width: 36px; height: 36px; padding: 0; border: 2px solid var(--accent); border-radius: 50%;
+  background: none; color: var(--accent); display: grid; place-items: center;
+}
+#voice svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+#voice rect { fill: currentColor; }
+#voice:hover { background: var(--panel); }
+#voice.listening { background: var(--accent); color: light-dark(#fff, #10221d); animation: ring 1.2s ease-out infinite; }
+@keyframes ring {
+  from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 70%, transparent); }
+  to { box-shadow: 0 0 0 9px transparent; }
+}
+@media (prefers-reduced-motion: reduce) { #voice.listening { animation: none; box-shadow: 0 0 0 3px var(--border); } }
 .check { display: flex; gap: 6px; align-items: flex-start; }
 .hint { color: var(--muted); font-size: 12px; margin: 0; white-space: pre-line; }
 pre, #log li { background: var(--panel); border-radius: 6px; padding: 8px; }

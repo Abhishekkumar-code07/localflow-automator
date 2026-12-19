@@ -45,12 +45,19 @@
       <textarea id="message" rows="2" placeholder="Give a task or ask a question…"></textarea>
       <div class="row">
         <button id="send" class="primary">Send</button>
+        <button id="voice" title="Speak a task" aria-label="Speak a task" aria-pressed="false" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="9" y="3" width="6" height="11" rx="3" />
+            <path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7" />
+          </svg>
+        </button>
         <button id="cancel" hidden>Stop</button>
       </div>
       <p id="status" class="hint" role="status"></p>
       <label class="check"><input type="checkbox" id="forms" /> Include form field values in Summarize and Key data</label>
       <div class="row">
         <button id="copy" hidden>Copy last reply</button>
+        <button id="insert" hidden>Insert into editor</button>
         <button id="clear-chat">Clear chat</button>
       </div>
     </section>
@@ -102,6 +109,7 @@
 
       <p class="hint" id="shortcut" role="status"></p>
       <p class="hint" id="snip-shortcut"></p>
+      <p class="hint" id="voice-shortcut"></p>
       <button id="change-shortcut">Change shortcut</button>
 
       <button id="load-models">Test connection and list models</button>

@@ -136,6 +136,11 @@ async function pickNext(tabId: number): Promise<void> {
 }
 
 chrome.commands.onCommand.addListener((command, tab) => {
+  if (command === 'voice') {
+    // The popup reads this and starts listening. Opening fails harmlessly if it is already open.
+    void chrome.storage.session.set({ voiceRequest: Date.now() }).then(() => chrome.action.openPopup()).catch(() => {});
+    return;
+  }
   if (command !== 'snip' || tab?.id === undefined) return;
   // There is no popup to show a problem in, so it goes in the chat.
   void startSnip(tab.id, '').catch(async (error: Error) => {

@@ -36,7 +36,7 @@ export async function askFollowUp(message: Extract<Message, { type: 'CHAT' }>): 
       page.text,
     ].join('\n');
 
-    const instruction = `Answer the user's follow-up question, using the content below where it helps.\nQuestion: ${message.question}`;
+    const instruction = `Answer the user's follow-up question, using the content below where it helps. If you write code, give the complete code in one fenced code block.\nQuestion: ${message.question}`;
     const { request, redacted, findings } = prepareRequest(await getSettings(), 'custom', instruction, page);
     await addAuditEntry({
       id,

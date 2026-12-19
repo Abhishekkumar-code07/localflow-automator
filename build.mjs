@@ -8,6 +8,7 @@ const options = {
     'service-worker': 'src/background/service-worker.ts',
     offscreen: 'src/offscreen/offscreen.ts',
     popup: 'src/popup/popup.ts',
+    mic: 'src/popup/mic.ts',
   },
   outdir: 'dist',
   bundle: true,
@@ -21,6 +22,7 @@ async function copyStatic() {
   await cp('src/offscreen/offscreen.html', 'dist/offscreen.html');
   await cp('src/popup/popup.html', 'dist/popup.html');
   await cp('src/popup/popup.css', 'dist/popup.css');
+  await cp('src/popup/mic.html', 'dist/mic.html');
 }
 
 await rm('dist', { recursive: true, force: true });
