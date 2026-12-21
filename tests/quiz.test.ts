@@ -49,3 +49,11 @@ test('accepts options given as text or quoted numbers', () => {
   assert.deepEqual(parseAnswers('[{"q":1,"options":["[]"]}]', questions), expected);
   assert.deepEqual(parseAnswers('[{"q":1,"options":["1"]}]', questions), expected);
 });
+
+test('styled option cards may have several correct answers, plain single choice may not', () => {
+  const cards: Question[] = [
+    { id: 1, multiple: false, cards: true, text: 'Which are true?', options: ['a', 'b', 'c', 'd'] },
+    { id: 2, multiple: false, text: 'One?', options: ['a', 'b', 'c'] },
+  ];
+  assert.deepEqual(parseAnswers('[{"q":1,"options":[1,2,3]},{"q":2,"options":[1,2]}]', cards), [{ q: 1, options: [1, 2, 3] }]);
+});

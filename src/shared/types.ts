@@ -8,6 +8,8 @@ export type AnswerMode = 'manual' | 'auto';
 export interface Question {
   id: number;
   multiple: boolean;
+  /** Styled option cards: they carry no checkbox or radio type, so one or several may be right. */
+  cards?: boolean;
   /** The answer is typed into a box, so there are no options. */
   typed?: boolean;
   text: string;

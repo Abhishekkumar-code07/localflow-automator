@@ -120,6 +120,7 @@ export function collectQuestions(): Question[] {
     questions.push({
       id,
       multiple: input.type === 'checkbox' || options[0].getAttribute('role') === 'checkbox' || Boolean(select?.multiple),
+      ...(options[0].matches('[data-testid="multimedia-option-container"]') ? { cards: true } : {}),
       ...(typed ? { typed: true } : {}),
       text: (own.includes(heading) ? own : `${heading}\n${own}`).slice(0, 1500),
       options: texts.map((t) => t.slice(0, 300)),
@@ -170,23 +171,28 @@ export async function applyAnswers(answers: Answer[]): Promise<number[]> {
     const everyCard = [...document.querySelectorAll(CARD)];
     const places = tagged.map((el) => ({ at: everyCard.indexOf(el), tag: el.getAttribute('data-localflow')! }));
     for (const { at } of places) cardAt(at)?.removeAttribute('data-localflow-on');
-    const target = places.find((p) => Number(p.tag.split(':')[1]) === options[0])!;
-    const other = places.find((p) => p !== target)!;
-
-    // Selecting another option first means the target visibly changes even if it was already selected.
-    cardAt(other.at).click();
-    await pause(300);
-    const before = look(cardAt(target.at));
-    cardAt(target.at).click();
-    await pause(500);
-    const selected = Boolean(cardAt(target.at)) && look(cardAt(target.at)) !== before;
+    const picks = options.map((n) => places.find((p) => Number(p.tag.split(':')[1]) === n)).filter((p) => p !== undefined);
+    if (picks.length === 0) continue;
+    // Selecting another option first means a single target visibly changes even if it was already selected.
+    // With several answers each card is pressed in turn, and each must visibly change.
+    if (picks.length === 1) {
+      cardAt(places.find((p) => p !== picks[0])!.at).click();
+      await pause(300);
+    }
+    const chosen: number[] = [];
+    for (const pick of picks) {
+      const before = look(cardAt(pick.at));
+      cardAt(pick.at).click();
+      await pause(500);
+      if (Boolean(cardAt(pick.at)) && look(cardAt(pick.at)) !== before) chosen.push(pick.at);
+    }
 
     for (const { at, tag } of places) cardAt(at)?.setAttribute('data-localflow', tag);
-    if (selected) {
-      cardAt(target.at).setAttribute('data-localflow-on', '');
-      cardAt(target.at).style.outline = '3px solid #4cc2a2';
-      cardsDone.add(q);
+    for (const at of chosen) {
+      cardAt(at).setAttribute('data-localflow-on', '');
+      cardAt(at).style.outline = '3px solid #4cc2a2';
     }
+    if (chosen.length === picks.length) cardsDone.add(q);
   }
 
   for (const { q, options, text } of answers) {

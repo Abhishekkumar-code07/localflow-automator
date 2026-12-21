@@ -14,7 +14,7 @@ export function formatQuestions(questions: Question[]): string {
   return questions
     .map((q) =>
       [
-        `Question ${q.id}${q.multiple ? ' (several may be chosen)' : q.typed ? ' (type the answer)' : ''}: ${q.text}`,
+        `Question ${q.id}${q.multiple ? ' (several may be chosen)' : q.cards ? ' (one or several may be correct, as the question asks)' : q.typed ? ' (type the answer)' : ''}: ${q.text}`,
         ...q.options.map((o, i) => `  option ${i + 1}: ${o}`),
       ].join('\n'),
     )
@@ -52,7 +52,7 @@ export function parseAnswers(reply: string, questions: Question[]): Answer[] {
     const options = [...new Set(numbers)].filter(
       (n) => Number.isInteger(n) && n >= 1 && n <= question.options.length,
     );
-    if (options.length === 0 || (!question.multiple && options.length > 1)) continue;
+    if (options.length === 0 || (!question.multiple && !question.cards && options.length > 1)) continue;
     answers.set(question.id, { q: question.id, options });
   }
   return [...answers.values()];
